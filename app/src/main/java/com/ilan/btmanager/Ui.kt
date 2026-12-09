@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package com.ilan.btmanager
 
@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings as SysSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -127,7 +128,7 @@ fun HomeScreen(act: MainActivity, onOpen: (String) -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding(),
         contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 32.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,12 +152,13 @@ fun HomeScreen(act: MainActivity, onOpen: (String) -> Unit) {
         val favs = visible.filter { it.cfg.favorite }
         if (favs.isNotEmpty()) {
             item { SectionTitle("מועדפים") }
-            items(favs.chunked(2), key = { row -> "fav" + row.joinToString { it.device.address } }) { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(favs.chunked(3), key = { row -> "fav" + row.joinToString { it.device.address } }) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { FavCard(act, it, on, Modifier.weight(1f)) { onOpen("edit:" + it.device.address) } }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            item { Text("הקשה: חבר / נתק · לחיצה ארוכה: הגדרות המכשיר", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 4.dp)) }
         } else if (devices.isNotEmpty()) {
             // No favourites yet: suggest some from the phone's paired list (connected first, then car and audio)
             val suggest = visible.sortedWith(compareBy({ !it.connected }, { if (it.cat == Cat.CAR || it.cat == Cat.AUDIO) 0 else 1 }, { it.name })).take(4)
@@ -269,33 +271,37 @@ fun ConnectButton(ctx: Context, d: DevView, on: Boolean, compact: Boolean = fals
 
 @Composable
 fun FavCard(ctx: Context, d: DevView, on: Boolean, modifier: Modifier, onEdit: () -> Unit) {
-    Card(modifier.clickable { onEdit() }, shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = if (d.connected) Color(0xFFE8F0FF) else Color.White)) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(d.cat, d.connected, 40)
-                Spacer(Modifier.weight(1f))
-                Text("⭐", fontSize = 16.sp, modifier = Modifier.clickable { Store.put(ctx, d.cfg.copy(favorite = false)) })
+    // Compact tile: tap = connect/disconnect, long-press = device settings
+    Card(modifier.combinedClickable(onClick = { toggleDevice(ctx, d.device.address) }, onLongClick = onEdit),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = if (d.connected) Color(0xFFDCE7FF) else Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box {
+                Avatar(d.cat, d.connected, 34)
+                if (d.cfg.autoConnect) Text("⚡", fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomEnd))
             }
-            Spacer(Modifier.height(8.dp))
-            Text(d.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            StatusLine(d, on)
-            if (d.cfg.autoConnect) Text("⚡ חיבור אוטומטי", fontSize = 12.sp, color = Blue)
-            Spacer(Modifier.height(8.dp))
-            ConnectButton(ctx, d, on)
+            Spacer(Modifier.height(4.dp))
+            Text(d.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val (txt, color) = when {
+                !on -> "כבוי" to Muted
+                d.connected && d.battery >= 0 -> "מחובר · ${d.battery}%" to Green
+                d.connected -> "מחובר" to Green
+                else -> "הקש לחיבור" to Muted
+            }
+            Text(txt, color = color, fontSize = 11.sp, maxLines = 1)
         }
     }
 }
 
 @Composable
 fun DeviceRow(ctx: Context, d: DevView, on: Boolean, onEdit: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable { onEdit() }, shape = RoundedCornerShape(18.dp),
+    Card(Modifier.fillMaxWidth().clickable { onEdit() }, shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(d.cat, d.connected)
-            Spacer(Modifier.width(12.dp))
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(d.cat, d.connected, 34)
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(d.name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(d.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 StatusLine(d, on)
             }
             Text("☆", fontSize = 22.sp, color = Muted,
@@ -559,7 +565,7 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 color = Muted, fontSize = 13.sp)
             Text("שעונים (Galaxy Watch, Garmin) מנוהלים בדרך כלל על ידי האפליקציה שלהם, ולכן החיבור הישיר אליהם לא תמיד עובד.",
                 color = Muted, fontSize = 13.sp)
-            Text("גרסה 1.4", color = Muted, fontSize = 12.sp)
+            Text("גרסה 1.5", color = Muted, fontSize = 12.sp)
         }
     }
 }

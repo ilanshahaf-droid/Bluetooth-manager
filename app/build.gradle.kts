@@ -15,8 +15,8 @@ android {
         // "connect" call of the audio profiles, which newer targets block.
         // This is a personal, side-loaded app, so the older target is fine.
         targetSdk = 30
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     // Fixed keystore so every CI build has the same signature (updates install over the old version)
