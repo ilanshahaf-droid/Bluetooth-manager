@@ -200,7 +200,22 @@ fun HomeScreen(act: MainActivity, onOpen: (String) -> Unit) {
         }
 
         if (devices.isEmpty() && on) item {
-            Text("אין מכשירים מצומדים עדיין. הקש על 🔍 כדי לחפש מכשירים בסביבה.", color = Muted)
+            if (Bt.lastError.isNotEmpty() || !Bt.hasNearby(act)) {
+                Panel("⚠️ הטלפון לא נותן לקרוא את רשימת המכשירים") {
+                    Text("צריך לאשר את ההרשאה 'מכשירים בקרבת מקום'.", color = Ink, fontSize = 14.sp)
+                    Text("מצב ההרשאה: " + (if (Bt.hasNearby(act)) "מאושרת" else "לא מאושרת"), color = Muted, fontSize = 12.sp)
+                    if (Bt.lastError.isNotEmpty()) Text("פרטים: " + Bt.lastError, color = Muted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { act.requestNearby() }) { Text("אשר הרשאה") }
+                        OutlinedButton(onClick = {
+                            try {
+                                act.startActivity(Intent(SysSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.packageName)))
+                                toast(act, "הרשאות ← מכשירים בקרבת מקום ← אפשר")
+                            } catch (_: Throwable) {}
+                        }) { Text("פרטי יישום") }
+                    }
+                }
+            } else Text("אין מכשירים מצומדים עדיין. הקש על 🔍 כדי לחפש מכשירים בסביבה.", color = Muted)
         }
     }
 }
@@ -521,7 +536,9 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
         }
         val overlayOk = remember(tick) { SysSettings.canDrawOverlays(act) }
         val batteryOk = remember(tick) { pm.isIgnoringBatteryOptimizations(act.packageName) }
+        val nearbyOk = remember(tick) { Bt.hasNearby(act) }
         Panel("הרשאות") {
+            PermRow("מכשירים בקרבת מקום", "חובה: קריאת המכשירים המצומדים, חיבור וחיפוש", nearbyOk) { act.requestNearby() }
             PermRow("התראות", "לחיבור/ניתוק ולמכשירים חדשים", notifOk) {
                 act.startActivity(Intent(SysSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(SysSettings.EXTRA_APP_PACKAGE, act.packageName))
             }
@@ -542,7 +559,7 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 color = Muted, fontSize = 13.sp)
             Text("שעונים (Galaxy Watch, Garmin) מנוהלים בדרך כלל על ידי האפליקציה שלהם, ולכן החיבור הישיר אליהם לא תמיד עובד.",
                 color = Muted, fontSize = 13.sp)
-            Text("גרסה 1.1", color = Muted, fontSize = 12.sp)
+            Text("גרסה 1.2", color = Muted, fontSize = 12.sp)
         }
     }
 }

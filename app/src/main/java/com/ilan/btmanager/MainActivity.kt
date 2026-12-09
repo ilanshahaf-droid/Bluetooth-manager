@@ -27,6 +27,15 @@ class MainActivity : ComponentActivity() {
     var scanning by mutableStateOf(false)
     var scanHint by mutableStateOf("")
 
+    private val askNearby = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        Bt.initProxies(this); Store.bump(); FavWidget.refresh(this)
+    }
+
+    fun requestNearby() {
+        val perms = Bt.nearbyPerms()
+        if (perms.isNotEmpty()) try { askNearby.launch(perms) } catch (_: Throwable) {}
+    }
+
     private val askLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) startScan() else scanHint = "בלי הרשאת מיקום אנדרואיד לא מאפשר לחפש מכשירים חדשים"
     }
@@ -84,6 +93,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notif.channels(this)
+        if (!Bt.hasNearby(this)) requestNearby()
         Bt.initProxies(this)
         WatchService.startIfWanted(this)
         registerReceiver(receiver, IntentFilter().apply {
@@ -136,7 +146,10 @@ class MainActivity : ComponentActivity() {
             if (a.isDiscovering) a.cancelDiscovery()
             found.clear()
             if (!a.startDiscovery()) scanHint = "החיפוש לא התחיל. ודא שהבלוטות' והמיקום פועלים"
-        } catch (_: Throwable) { scanHint = "החיפוש נחסם על ידי הטלפון" }
+        } catch (e: Throwable) {
+            scanHint = "החיפוש נחסם על ידי הטלפון (" + e.javaClass.simpleName + ": " + (e.message ?: "") + ")"
+            if (!Bt.hasNearby(this)) requestNearby()
+        }
     }
 
     @Suppress("MissingPermission")

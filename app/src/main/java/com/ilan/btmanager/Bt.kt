@@ -37,8 +37,25 @@ object Bt {
     fun requestEnableIntent() = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     fun settingsIntent() = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+    /** Last reason the phone refused a call, shown on screen to help diagnose. */
+    @Volatile var lastError = ""
+
     fun bonded(ctx: Context): List<BluetoothDevice> =
-        try { adapter(ctx)?.bondedDevices?.toList() ?: emptyList() } catch (_: Throwable) { emptyList() }
+        try {
+            val a = adapter(ctx)
+            if (a == null) { lastError = "לא נמצא מתאם בלוטות'"; emptyList() }
+            else a.bondedDevices?.toList().orEmpty().also { lastError = "" }
+        } catch (e: Throwable) { lastError = e.javaClass.simpleName + ": " + (e.message ?: ""); emptyList() }
+
+    /** Android 12+: the "Nearby devices" runtime permissions. */
+    fun nearbyPerms(): Array<String> =
+        if (android.os.Build.VERSION.SDK_INT >= 31)
+            arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN)
+        else emptyArray()
+
+    fun hasNearby(ctx: Context): Boolean = nearbyPerms().all {
+        ctx.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
 
     fun device(ctx: Context, address: String): BluetoothDevice? =
         try { adapter(ctx)?.getRemoteDevice(address) } catch (_: Throwable) { null }
