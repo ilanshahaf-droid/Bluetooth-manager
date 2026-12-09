@@ -158,9 +158,24 @@ fun HomeScreen(act: MainActivity, onOpen: (String) -> Unit) {
                 }
             }
         } else if (devices.isNotEmpty()) {
+            // No favourites yet: suggest some from the phone's paired list (connected first, then car and audio)
+            val suggest = visible.sortedWith(compareBy({ !it.connected }, { if (it.cat == Cat.CAR || it.cat == Cat.AUDIO) 0 else 1 }, { it.name })).take(4)
+            item { SectionTitle("הצעות למועדפים") }
             item {
-                Text("טיפ: הקש ☆ ליד מכשיר כדי להוסיף אותו למועדפים, לווידג'ט ולאריח בהגדרות המהירות",
-                    color = Muted, fontSize = 13.sp)
+                Text("מכשירים מהרשימה של הטלפון. מועדפים מופיעים למעלה, בווידג'ט ובאריח.", color = Muted, fontSize = 13.sp)
+            }
+            items(suggest, key = { "sug" + it.device.address }) { d ->
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF8E6))) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(d.cat, d.connected)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(d.name, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            StatusLine(d, on)
+                        }
+                        Button(onClick = { Store.put(act, d.cfg.copy(favorite = true)) }, contentPadding = PaddingValues(12.dp, 0.dp)) { Text("⭐ הוסף") }
+                    }
+                }
             }
         }
 
@@ -460,7 +475,10 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
     LaunchedEffect(Unit) { while (true) { delay(2000); tick++ } }   // permissions may change in system screens
     val s = remember(v) { Store.settings(act) }
     fun save(n: AppSettings) = Store.saveSettings(act, n)
-    val favs = remember(v) { favourites(act) }
+    // favourites first, then the rest of the paired list
+    val paired = remember(v) {
+        loadDevices(act).filter { !it.cfg.hidden }.sortedWith(compareBy({ !it.cfg.favorite }, { it.cat.ordinal }, { it.name }))
+    }
 
     Column(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()
         .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -482,13 +500,14 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
         Panel("אריח בהגדרות המהירות") {
             Text("גרור את האריח 'מועדף בלוטות'' ללוח ההגדרות המהירות. הקשה מחברת או מנתקת, לחיצה ארוכה פותחת את האפליקציה.",
                 color = Muted, fontSize = 13.sp)
-            if (favs.isEmpty()) Text("סמן מכשיר כמועדף כדי לבחור אותו לאריח", color = Muted, fontSize = 13.sp)
+            Text("בחר את המכשיר לאריח מתוך המכשירים המצומדים בטלפון:", color = Muted, fontSize = 13.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(selected = s.tileDevice.isEmpty(), onClick = { save(s.copy(tileDevice = "")); FavTileService.refresh(act) },
                     label = { Text("המועדף הראשון") })
-                favs.forEach { d ->
-                    FilterChip(selected = s.tileDevice == d.address, onClick = { save(s.copy(tileDevice = d.address)); FavTileService.refresh(act) },
-                        label = { Text(Bt.displayName(act, d)) })
+                paired.forEach { d ->
+                    FilterChip(selected = s.tileDevice == d.device.address,
+                        onClick = { save(s.copy(tileDevice = d.device.address)); FavTileService.refresh(act) },
+                        label = { Text((if (d.cfg.favorite) "⭐ " else d.cat.emoji + " ") + d.name) })
                 }
             }
         }
@@ -507,8 +526,8 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 act.startActivity(Intent(SysSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(SysSettings.EXTRA_APP_PACKAGE, act.packageName))
             }
             PermRow("מיקום", "אנדרואיד דורש אותו כדי לחפש מכשירים חדשים", locOk) { act.requestLocation() }
-            PermRow("מיקום 'כל הזמן'", "להצעות מכשירים חדשים גם כשהאפליקציה סגורה. בחר 'אפשר כל הזמן'", bgLoc) {
-                act.startActivity(Intent(SysSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.packageName)))
+            PermRow("מיקום 'כל הזמן'", "רשות. להצעות מכשירים חדשים גם כשהאפליקציה סגורה. במסך שייפתח בחר 'אפשר כל הזמן'", bgLoc) {
+                act.requestBackgroundLocation()
             }
             PermRow("הצגה מעל אפליקציות", "מאפשר לפתוח אפליקציה לבד כשמכשיר מתחבר", overlayOk) {
                 act.startActivity(Intent(SysSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + act.packageName)))
@@ -523,7 +542,7 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 color = Muted, fontSize = 13.sp)
             Text("שעונים (Galaxy Watch, Garmin) מנוהלים בדרך כלל על ידי האפליקציה שלהם, ולכן החיבור הישיר אליהם לא תמיד עובד.",
                 color = Muted, fontSize = 13.sp)
-            Text("גרסה 1.0", color = Muted, fontSize = 12.sp)
+            Text("גרסה 1.1", color = Muted, fontSize = 12.sp)
         }
     }
 }

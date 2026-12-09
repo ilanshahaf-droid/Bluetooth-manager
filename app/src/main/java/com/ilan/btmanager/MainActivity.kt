@@ -31,6 +31,25 @@ class MainActivity : ComponentActivity() {
         if (ok) startScan() else scanHint = "בלי הרשאת מיקום אנדרואיד לא מאפשר לחפש מכשירים חדשים"
     }
 
+    private val askBgLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) openAppDetails()
+        Store.bump()
+    }
+
+    /** Android 11+: asking for background location opens the app's location screen directly. */
+    fun requestBackgroundLocation() {
+        if (!hasLocation()) { requestLocation(); return }
+        try { askBgLocation.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) } catch (_: Throwable) { openAppDetails() }
+    }
+
+    private fun openAppDetails() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:$packageName")))
+            toast(this, "הרשאות ← מיקום ← אפשר כל הזמן")
+        } catch (_: Throwable) {}
+    }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
