@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">הבלוטות\' שלי</string>
+    <string name="tile_label">מועדף בלוטות\'</string>
+    <string name="widget_label">בלוטות\' מועדפים</string>
+</resources>

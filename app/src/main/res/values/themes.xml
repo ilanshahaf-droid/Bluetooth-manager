@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Bt" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#F2F4F8</item>
+        <item name="android:navigationBarColor">#F2F4F8</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <color name="bg">#F2F4F8</color>
+</resources>
