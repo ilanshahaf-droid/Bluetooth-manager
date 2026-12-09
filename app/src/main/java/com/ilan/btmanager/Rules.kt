@@ -14,13 +14,16 @@ import android.provider.Settings
 object Notif {
     const val CH_EVENTS = "events"
     const val CH_NEW = "new_devices"
-    const val CH_SERVICE = "service"
+    const val CH_SERVICE = "service_quiet"   // new id: badge setting can't change on an existing channel
 
     fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_EVENTS, "חיבור וניתוק", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_NEW, "מכשירים חדשים בסביבה", NotificationManager.IMPORTANCE_DEFAULT))
-        nm.createNotificationChannel(NotificationChannel(CH_SERVICE, "שירות ברקע", NotificationManager.IMPORTANCE_MIN))
+        nm.createNotificationChannel(NotificationChannel(CH_SERVICE, "שירות ברקע", NotificationManager.IMPORTANCE_MIN).apply {
+            setShowBadge(false)   // no "1" on the app icon for the permanent service notice
+        })
+        try { nm.deleteNotificationChannel("service") } catch (_: Throwable) {}
     }
 
     fun openAppPi(ctx: Context): PendingIntent = PendingIntent.getActivity(

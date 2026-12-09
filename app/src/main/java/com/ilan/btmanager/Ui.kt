@@ -559,7 +559,7 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 color = Muted, fontSize = 13.sp)
             Text("שעונים (Galaxy Watch, Garmin) מנוהלים בדרך כלל על ידי האפליקציה שלהם, ולכן החיבור הישיר אליהם לא תמיד עובד.",
                 color = Muted, fontSize = 13.sp)
-            Text("גרסה 1.3", color = Muted, fontSize = 12.sp)
+            Text("גרסה 1.4", color = Muted, fontSize = 12.sp)
         }
     }
 }
