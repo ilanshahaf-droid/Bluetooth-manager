@@ -54,7 +54,7 @@ data class DevCfg(
 data class AppSettings(
     val keepService: Boolean = true,
     val autoOnBtOn: Boolean = true,
-    val autoOnUnlock: Boolean = true,
+    val autoOnUnlock: Boolean = false,
     val suggestNew: Boolean = true,
     val tileDevice: String = "",     // address shown on the quick-settings tile, "" = first favourite
 )
@@ -101,7 +101,7 @@ object Store {
         return AppSettings(
             keepService = p.getBoolean("keepService", true),
             autoOnBtOn = p.getBoolean("autoOnBtOn", true),
-            autoOnUnlock = p.getBoolean("autoOnUnlock", true),
+            autoOnUnlock = p.getBoolean("autoOnUnlockV2", false),
             suggestNew = p.getBoolean("suggestNew", true),
             tileDevice = p.getString("tileDevice", "") ?: "",
         )
@@ -110,7 +110,7 @@ object Store {
     fun saveSettings(ctx: Context, s: AppSettings) {
         prefs(ctx).edit()
             .putBoolean("keepService", s.keepService).putBoolean("autoOnBtOn", s.autoOnBtOn)
-            .putBoolean("autoOnUnlock", s.autoOnUnlock).putBoolean("suggestNew", s.suggestNew)
+            .putBoolean("autoOnUnlockV2", s.autoOnUnlock).putBoolean("suggestNew", s.suggestNew)
             .putString("tileDevice", s.tileDevice).apply()
         bump()
     }

@@ -111,8 +111,15 @@ object Rules {
 object AutoConnect {
     private val main = Handler(Looper.getMainLooper())
     private var lastRun = 0L
+    private val lastAttempt = mutableMapOf<String, Long>()
+    private var cooldownMs = 0L
 
-    fun run(ctx: Context, throttleMs: Long = 0) {
+    /**
+     * Every failed attempt makes Android show "can't connect", so a device that is not
+     * nearby is not retried until [perDeviceCooldownMs] has passed.
+     */
+    fun run(ctx: Context, throttleMs: Long = 0, perDeviceCooldownMs: Long = 0) {
+        cooldownMs = perDeviceCooldownMs
         val now = System.currentTimeMillis()
         if (throttleMs > 0 && now - lastRun < throttleMs) return
         lastRun = now
@@ -136,6 +143,9 @@ object AutoConnect {
     private fun tryInOrder(ctx: Context, addresses: List<String>) {
         val first = addresses.firstOrNull() ?: return
         val d = Bt.device(ctx, first) ?: return tryInOrder(ctx, addresses.drop(1))
+        val now = System.currentTimeMillis()
+        if (cooldownMs > 0 && now - (lastAttempt[first] ?: 0L) < cooldownMs) return tryInOrder(ctx, addresses.drop(1))
+        lastAttempt[first] = now
         Bt.connect(d)
         main.postDelayed({
             if (!Bt.isConnected(d)) tryInOrder(ctx, addresses.drop(1))

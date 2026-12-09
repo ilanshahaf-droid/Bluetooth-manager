@@ -45,7 +45,7 @@ class WatchService : Service() {
                         if (s.suggestNew) main.postDelayed({ scanForNew() }, 15000)
                     }
                 }
-                Intent.ACTION_USER_PRESENT -> if (s.autoOnUnlock) AutoConnect.run(c, throttleMs = 90_000)
+                Intent.ACTION_USER_PRESENT -> if (s.autoOnUnlock) AutoConnect.run(c, throttleMs = 5 * 60_000, perDeviceCooldownMs = 30 * 60_000)
                 BluetoothDevice.ACTION_FOUND -> if (scanning) onFound(c, i)
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> scanning = false
             }

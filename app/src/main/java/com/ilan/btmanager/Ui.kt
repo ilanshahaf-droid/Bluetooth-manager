@@ -363,7 +363,7 @@ fun EditScreen(act: MainActivity, address: String, onBack: () -> Unit) {
         }
 
         Panel("⚡ חיבור אוטומטי") {
-            SwitchRow("חבר אוטומטית", "כשהבלוטות' נדלק וכשפותחים את הטלפון, אם אין מכשיר אחר מאותה קבוצה מחובר", cfg.autoConnect) {
+            SwitchRow("חבר אוטומטית", "כשהבלוטות' נדלק, אם אין מכשיר אחר מאותה קבוצה מחובר", cfg.autoConnect) {
                 save(cfg.copy(autoConnect = it))
             }
             if (cfg.autoConnect) {
@@ -508,7 +508,7 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 if (it) WatchService.startIfWanted(act) else WatchService.stop(act)
             }
             SwitchRow("חבר כשהבלוטות' נדלק", null, s.autoOnBtOn) { save(s.copy(autoOnBtOn = it)) }
-            SwitchRow("חבר כשפותחים את נעילת הטלפון", "לכל היותר פעם בדקה וחצי", s.autoOnUnlock) { save(s.copy(autoOnUnlock = it)) }
+            SwitchRow("חבר גם כשפותחים את נעילת הטלפון", "כבוי כברירת מחדל: כשהמכשיר לא בסביבה, אנדרואיד מציג 'לא ניתן להתחבר'. אם מופעל, ניסיון אחד לכל מכשיר בחצי שעה", s.autoOnUnlock) { save(s.copy(autoOnUnlock = it)) }
             SwitchRow("הצע מכשירים חדשים בסביבה", "סריקה קצרה אחרי שהבלוטות' נדלק", s.suggestNew) { save(s.copy(suggestNew = it)) }
         }
 
@@ -559,7 +559,7 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 color = Muted, fontSize = 13.sp)
             Text("שעונים (Galaxy Watch, Garmin) מנוהלים בדרך כלל על ידי האפליקציה שלהם, ולכן החיבור הישיר אליהם לא תמיד עובד.",
                 color = Muted, fontSize = 13.sp)
-            Text("גרסה 1.2", color = Muted, fontSize = 12.sp)
+            Text("גרסה 1.3", color = Muted, fontSize = 12.sp)
         }
     }
 }
