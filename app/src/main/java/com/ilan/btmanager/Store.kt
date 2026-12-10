@@ -75,6 +75,7 @@ data class AppSettings(
     val lowBattery: Boolean = true,
     val lowBatteryLevel: Int = 20,
     val saveLocation: Boolean = true,
+    val showModes: Boolean = true,
 )
 
 object Store {
@@ -125,6 +126,7 @@ object Store {
             lowBattery = p.getBoolean("lowBattery", true),
             lowBatteryLevel = p.getInt("lowBatteryLevel", 20),
             saveLocation = p.getBoolean("saveLocation", true),
+            showModes = p.getBoolean("showModes", true),
         )
     }
 
@@ -134,7 +136,8 @@ object Store {
             .putBoolean("autoOnUnlockV2", s.autoOnUnlock).putBoolean("suggestNew", s.suggestNew)
             .putString("tileDevice", s.tileDevice)
             .putBoolean("lowBattery", s.lowBattery).putInt("lowBatteryLevel", s.lowBatteryLevel)
-            .putBoolean("saveLocation", s.saveLocation).apply()
+            .putBoolean("saveLocation", s.saveLocation)
+            .putBoolean("showModes", s.showModes).apply()
         bump()
     }
 

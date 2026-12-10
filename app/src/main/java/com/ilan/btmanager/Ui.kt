@@ -144,7 +144,7 @@ fun HomeScreen(act: MainActivity, onOpen: (String) -> Unit) {
         item { PowerCard(act, on) }
 
         val modes = Modes.all(act)
-        if (devices.isNotEmpty()) {
+        if (devices.isNotEmpty() && Store.settings(act).showModes) {
             item { SectionTitle("מצבים") }
             item { ModesRow(act, modes, onOpen) }
         }
@@ -534,6 +534,12 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
             SwitchRow("הצע מכשירים חדשים בסביבה", "סריקה קצרה אחרי שהבלוטות' נדלק", s.suggestNew) { save(s.copy(suggestNew = it)) }
         }
 
+        Panel("✨ מצבים") {
+            SwitchRow("הצג מצבים", "שורת המצבים במסך הראשי ובווידג'ט. כיבוי רק מסתיר אותם, המצבים נשמרים", s.showModes) {
+                save(s.copy(showModes = it)); FavWidget.refresh(act)
+            }
+        }
+
         Panel("🔋 סוללה חלשה") {
             SwitchRow("התראה כשהסוללה של מכשיר מחובר נחלשת", "התראה אחת בכל ירידה מתחת לסף. רק במכשירים שמדווחים על סוללה", s.lowBattery) {
                 save(s.copy(lowBattery = it))
@@ -599,7 +605,7 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 color = Muted, fontSize = 13.sp)
             Text("שעונים (Galaxy Watch, Garmin) מנוהלים בדרך כלל על ידי האפליקציה שלהם, ולכן החיבור הישיר אליהם לא תמיד עובד.",
                 color = Muted, fontSize = 13.sp)
-            Text("גרסה 1.6", color = Muted, fontSize = 12.sp)
+            Text("גרסה 1.7", color = Muted, fontSize = 12.sp)
         }
     }
 }

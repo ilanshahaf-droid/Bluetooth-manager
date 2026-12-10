@@ -76,7 +76,7 @@ class FavWidget : AppWidgetProvider() {
                 v.setOnClickPendingIntent(SLOTS[i], pi(ctx, ActionReceiver.TOGGLE, d.address, 100 + i))
             }
             // modes row (up to 3)
-            val modes = Modes.all(ctx).take(3)
+            val modes = if (Store.settings(ctx).showModes) Modes.all(ctx).take(3) else emptyList()
             val modeIds = intArrayOf(R.id.mode0, R.id.mode1, R.id.mode2)
             v.setViewVisibility(R.id.modesRow, if (modes.isEmpty()) View.GONE else View.VISIBLE)
             for (i in 0 until 3) {
