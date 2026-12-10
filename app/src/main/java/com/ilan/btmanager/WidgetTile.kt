@@ -45,6 +45,7 @@ class FavWidget : AppWidgetProvider() {
             if (on) Bt.initProxies(ctx)
             v.setInt(R.id.power, "setBackgroundResource", if (on) R.drawable.btn_round else R.drawable.btn_round_off)
             v.setOnClickPendingIntent(R.id.power, pi(ctx, ActionReceiver.POWER, "", 50))
+            v.setOnClickPendingIntent(R.id.openApp, Notif.openAppPi(ctx))
             v.setOnClickPendingIntent(R.id.title, Notif.openAppPi(ctx))
 
             val favs = favourites(ctx).take(4)
