@@ -62,13 +62,14 @@ object Rules {
         // Audio routing switches a moment after the link is up, so wait before touching the volume.
         main.postDelayed({
             if (cfg.onConnectVolume in 0..100) setMediaVolume(ctx, cfg.onConnectVolume)
-            if (cfg.onConnectApp.isNotEmpty()) openApp(ctx, cfg.onConnectApp, name)
+            if (cfg.onConnectApp.isNotEmpty()) openApp(ctx, cfg.onConnectApp, "$name התחבר")
             done()
         }, 2500)
     }
 
     fun onDisconnected(ctx: Context, address: String) {
         Bt.markAcl(address, false)
+        BatteryWatch.forget(address)
         Store.bump(); FavWidget.refresh(ctx); FavTileService.refresh(ctx)
         val cfg = Store.get(ctx, address)
         if (cfg.notifyDisconnect) {
@@ -91,7 +92,7 @@ object Rules {
      * Android only lets an app open another app from the background when it may draw over
      * other apps. Without that permission a notification is shown instead, one tap opens it.
      */
-    fun openApp(ctx: Context, pkg: String, deviceName: String) {
+    fun openApp(ctx: Context, pkg: String, title: String) {
         val launch = ctx.packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
         if (Settings.canDrawOverlays(ctx)) {
             try { ctx.startActivity(launch); return } catch (_: Throwable) {}
@@ -100,7 +101,7 @@ object Rules {
         val pi = PendingIntent.getActivity(ctx, pkg.hashCode(), launch,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         Notif.show(ctx, pkg.hashCode(), Notif.builder(ctx, Notif.CH_EVENTS)
-            .setContentTitle("$deviceName התחבר").setContentText("הקש לפתיחת $label")
+            .setContentTitle(title).setContentText("הקש לפתיחת $label")
             .setContentIntent(pi).build())
     }
 

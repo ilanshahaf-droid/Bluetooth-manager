@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -136,10 +137,17 @@ fun HomeScreen(act: MainActivity, onOpen: (String) -> Unit) {
                 IconButton(onClick = { if (act.scanning) act.stopScan() else act.startScan() }, enabled = on) {
                     Icon(Icons.Default.Search, "חיפוש מכשירים חדשים", tint = if (on) Ink else Muted)
                 }
+                IconButton(onClick = { onOpen("map") }) { Icon(Icons.Default.LocationOn, "איפה המכשירים", tint = Ink) }
                 IconButton(onClick = { onOpen("settings") }) { Icon(Icons.Default.Settings, "הגדרות", tint = Ink) }
             }
         }
         item { PowerCard(act, on) }
+
+        val modes = Modes.all(act)
+        if (devices.isNotEmpty()) {
+            item { SectionTitle("מצבים") }
+            item { ModesRow(act, modes, onOpen) }
+        }
 
         if (on && (act.scanning || act.found.isNotEmpty() || act.scanHint.isNotEmpty())) {
             item { SectionTitle("מכשירים חדשים בסביבה") }
@@ -149,9 +157,14 @@ fun HomeScreen(act: MainActivity, onOpen: (String) -> Unit) {
         }
 
         val visible = devices.filter { !it.cfg.hidden }
-        val favs = visible.filter { it.cfg.favorite }
+        val favs = visible.filter { it.cfg.favorite }.sortedWith(compareBy({ it.cfg.favOrder }, { it.name }))
         if (favs.isNotEmpty()) {
-            item { SectionTitle("מועדפים") }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { SectionTitle("מועדפים") }
+                    if (favs.size > 1) TextButton(onClick = { onOpen("reorder") }) { Text("סידור ☰", fontSize = 13.sp) }
+                }
+            }
             items(favs.chunked(3), key = { row -> "fav" + row.joinToString { it.device.address } }) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { FavCard(act, it, on, Modifier.weight(1f)) { onOpen("edit:" + it.device.address) } }
@@ -251,9 +264,10 @@ fun StatusLine(d: DevView, on: Boolean) {
         !on -> "בלוטות' כבוי" to Muted
         d.connected && d.battery >= 0 -> "מחובר · 🔋 ${d.battery}%" to Green
         d.connected -> "מחובר" to Green
+        d.cfg.lastTime > 0 -> "לא מחובר · התנתק " + whenText(d.cfg.lastTime) to Muted
         else -> "לא מחובר" to Muted
     }
-    Text(txt, color = color, fontSize = 13.sp, maxLines = 1)
+    Text(txt, color = color, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -332,7 +346,7 @@ fun NewDeviceRow(act: MainActivity, d: BluetoothDevice) {
 // ───────────────────────────── edit device ─────────────────────────────
 
 @Composable
-fun EditScreen(act: MainActivity, address: String, onBack: () -> Unit) {
+fun EditScreen(act: MainActivity, address: String, onBack: () -> Unit, onOpen: (String) -> Unit = {}) {
     val v by Store.version.collectAsState()
     val d = remember(address) { Bt.device(act, address) }
     if (d == null) { LaunchedEffect(Unit) { onBack() }; return }
@@ -407,6 +421,8 @@ fun EditScreen(act: MainActivity, address: String, onBack: () -> Unit) {
         Panel("כשהמכשיר מתנתק") {
             SwitchRow("התראה בניתוק", "למשל: השעון או האוזניות התנתקו", cfg.notifyDisconnect) { save(cfg.copy(notifyDisconnect = it)) }
         }
+
+        LastSeenPanel(act, cfg, cfg.alias.ifBlank { Bt.name(d) }) { onOpen("map") }
 
         Panel("עוד") {
             Text("כתובת: ${d.address}", color = Muted, fontSize = 12.sp)
@@ -518,6 +534,24 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
             SwitchRow("הצע מכשירים חדשים בסביבה", "סריקה קצרה אחרי שהבלוטות' נדלק", s.suggestNew) { save(s.copy(suggestNew = it)) }
         }
 
+        Panel("🔋 סוללה חלשה") {
+            SwitchRow("התראה כשהסוללה של מכשיר מחובר נחלשת", "התראה אחת בכל ירידה מתחת לסף. רק במכשירים שמדווחים על סוללה", s.lowBattery) {
+                save(s.copy(lowBattery = it))
+            }
+            if (s.lowBattery) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("סף:", color = Muted, fontSize = 13.sp)
+                listOf(10, 15, 20, 30).forEach { lv ->
+                    FilterChip(selected = s.lowBatteryLevel == lv, onClick = { save(s.copy(lowBatteryLevel = lv)) }, label = { Text("$lv%") })
+                }
+            }
+        }
+
+        Panel("📍 מיקום בניתוק") {
+            SwitchRow("שמור איפה כל מכשיר התנתק", "כדי למצוא אוזניות או שעון ששכחת. דורש מיקום 'כל הזמן'", s.saveLocation) {
+                save(s.copy(saveLocation = it))
+            }
+        }
+
         Panel("אריח בהגדרות המהירות") {
             Text("גרור את האריח 'מועדף בלוטות'' ללוח ההגדרות המהירות. הקשה מחברת או מנתקת, לחיצה ארוכה פותחת את האפליקציה.",
                 color = Muted, fontSize = 13.sp)
@@ -565,7 +599,7 @@ fun SettingsScreen(act: MainActivity, onBack: () -> Unit) {
                 color = Muted, fontSize = 13.sp)
             Text("שעונים (Galaxy Watch, Garmin) מנוהלים בדרך כלל על ידי האפליקציה שלהם, ולכן החיבור הישיר אליהם לא תמיד עובד.",
                 color = Muted, fontSize = 13.sp)
-            Text("גרסה 1.5", color = Muted, fontSize = 12.sp)
+            Text("גרסה 1.6", color = Muted, fontSize = 12.sp)
         }
     }
 }

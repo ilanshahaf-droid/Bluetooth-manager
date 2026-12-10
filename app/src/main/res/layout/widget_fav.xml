@@ -50,4 +50,19 @@
                 android:textSize="11sp" android:textColor="#FF5B6576" />
         </LinearLayout>
     </LinearLayout>
+    <LinearLayout android:id="@+id/modesRow" android:layout_width="match_parent" android:layout_height="34dp"
+        android:layout_marginTop="4dp" android:orientation="horizontal" android:visibility="gone">
+        <TextView android:id="@+id/mode0" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:layout_margin="3dp" android:background="@drawable/slot_mode"
+            android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textSize="12sp"
+            android:textStyle="bold" android:textColor="#FF1C2433" />
+        <TextView android:id="@+id/mode1" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:layout_margin="3dp" android:background="@drawable/slot_mode"
+            android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textSize="12sp"
+            android:textStyle="bold" android:textColor="#FF1C2433" />
+        <TextView android:id="@+id/mode2" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:layout_margin="3dp" android:background="@drawable/slot_mode"
+            android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textSize="12sp"
+            android:textStyle="bold" android:textColor="#FF1C2433" />
+    </LinearLayout>
 </LinearLayout>

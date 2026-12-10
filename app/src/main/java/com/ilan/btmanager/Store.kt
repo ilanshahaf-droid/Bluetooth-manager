@@ -26,13 +26,22 @@ data class DevCfg(
     val onConnectVolume: Int = -1,   // media volume % to set when it connects, -1 = leave
     val notifyConnect: Boolean = false,
     val notifyDisconnect: Boolean = false,
+    val favOrder: Int = 1000,        // position among favourites (user drag order)
+    // where/when it last disconnected
+    val lastLat: Double = 0.0,
+    val lastLon: Double = 0.0,
+    val lastAcc: Float = 0f,
+    val lastTime: Long = 0L,         // 0 = no saved location
+    val lastPlace: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("address", address).put("alias", alias).put("cat", cat?.name ?: "")
         .put("favorite", favorite).put("hidden", hidden).put("autoConnect", autoConnect)
         .put("priority", priority).put("onConnectApp", onConnectApp)
         .put("onConnectVolume", onConnectVolume).put("notifyConnect", notifyConnect)
-        .put("notifyDisconnect", notifyDisconnect)
+        .put("notifyDisconnect", notifyDisconnect).put("favOrder", favOrder)
+        .put("lastLat", lastLat).put("lastLon", lastLon).put("lastAcc", lastAcc.toDouble())
+        .put("lastTime", lastTime).put("lastPlace", lastPlace)
 
     companion object {
         fun fromJson(o: JSONObject) = DevCfg(
@@ -47,6 +56,12 @@ data class DevCfg(
             onConnectVolume = o.optInt("onConnectVolume", -1),
             notifyConnect = o.optBoolean("notifyConnect"),
             notifyDisconnect = o.optBoolean("notifyDisconnect"),
+            favOrder = o.optInt("favOrder", 1000),
+            lastLat = o.optDouble("lastLat", 0.0),
+            lastLon = o.optDouble("lastLon", 0.0),
+            lastAcc = o.optDouble("lastAcc", 0.0).toFloat(),
+            lastTime = o.optLong("lastTime", 0L),
+            lastPlace = o.optString("lastPlace"),
         )
     }
 }
@@ -57,6 +72,9 @@ data class AppSettings(
     val autoOnUnlock: Boolean = false,
     val suggestNew: Boolean = true,
     val tileDevice: String = "",     // address shown on the quick-settings tile, "" = first favourite
+    val lowBattery: Boolean = true,
+    val lowBatteryLevel: Int = 20,
+    val saveLocation: Boolean = true,
 )
 
 object Store {
@@ -104,6 +122,9 @@ object Store {
             autoOnUnlock = p.getBoolean("autoOnUnlockV2", false),
             suggestNew = p.getBoolean("suggestNew", true),
             tileDevice = p.getString("tileDevice", "") ?: "",
+            lowBattery = p.getBoolean("lowBattery", true),
+            lowBatteryLevel = p.getInt("lowBatteryLevel", 20),
+            saveLocation = p.getBoolean("saveLocation", true),
         )
     }
 
@@ -111,7 +132,9 @@ object Store {
         prefs(ctx).edit()
             .putBoolean("keepService", s.keepService).putBoolean("autoOnBtOn", s.autoOnBtOn)
             .putBoolean("autoOnUnlockV2", s.autoOnUnlock).putBoolean("suggestNew", s.suggestNew)
-            .putString("tileDevice", s.tileDevice).apply()
+            .putString("tileDevice", s.tileDevice)
+            .putBoolean("lowBattery", s.lowBattery).putInt("lowBatteryLevel", s.lowBatteryLevel)
+            .putBoolean("saveLocation", s.saveLocation).apply()
         bump()
     }
 
@@ -120,4 +143,56 @@ object Store {
     fun ignore(ctx: Context, address: String) {
         prefs(ctx).edit().putStringSet("ignored", ignored(ctx) + address).apply(); bump()
     }
+}
+
+/** A one-tap set of actions, e.g. "נהיגה": connect the car, disconnect the speaker, open an app. */
+data class Mode(
+    val id: String,
+    val name: String = "מצב חדש",
+    val emoji: String = "✨",
+    val connect: List<String> = emptyList(),
+    val disconnect: List<String> = emptyList(),
+    val openApp: String = "",
+    val volume: Int = -1,
+) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("emoji", emoji)
+        .put("connect", JSONArray(connect)).put("disconnect", JSONArray(disconnect))
+        .put("openApp", openApp).put("volume", volume)
+
+    companion object {
+        private fun list(a: JSONArray?): List<String> =
+            if (a == null) emptyList() else (0 until a.length()).map { a.getString(it) }
+
+        fun fromJson(o: JSONObject) = Mode(
+            id = o.getString("id"), name = o.optString("name", "מצב"), emoji = o.optString("emoji", "✨"),
+            connect = list(o.optJSONArray("connect")), disconnect = list(o.optJSONArray("disconnect")),
+            openApp = o.optString("openApp"), volume = o.optInt("volume", -1),
+        )
+    }
+}
+
+object Modes {
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("bt", Context.MODE_PRIVATE)
+
+    fun all(ctx: Context): List<Mode> = try {
+        val a = JSONArray(prefs(ctx).getString("modes", "[]"))
+        (0 until a.length()).map { Mode.fromJson(a.getJSONObject(it)) }
+    } catch (_: Throwable) { emptyList() }
+
+    fun get(ctx: Context, id: String): Mode? = all(ctx).firstOrNull { it.id == id }
+
+    private fun saveAll(ctx: Context, list: List<Mode>) {
+        val a = JSONArray(); list.forEach { a.put(it.toJson()) }
+        prefs(ctx).edit().putString("modes", a.toString()).apply()
+        Store.bump(); FavWidget.refresh(ctx)
+    }
+
+    fun put(ctx: Context, m: Mode) {
+        val list = all(ctx).toMutableList()
+        val i = list.indexOfFirst { it.id == m.id }
+        if (i >= 0) list[i] = m else list.add(m)
+        saveAll(ctx, list)
+    }
+
+    fun delete(ctx: Context, id: String) = saveAll(ctx, all(ctx).filter { it.id != id })
 }

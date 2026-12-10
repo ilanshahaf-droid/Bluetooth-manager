@@ -21,6 +21,8 @@ class BtReceiver : BroadcastReceiver() {
             BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                 val d = deviceExtra(intent) ?: return
                 Rules.onDisconnected(ctx.applicationContext, d.address)
+                val pending = goAsync()
+                LastSeen.record(ctx.applicationContext, d.address) { pending.finish() }
             }
         }
     }
@@ -37,6 +39,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val POWER = "com.ilan.btmanager.POWER"
         const val PAIR = "com.ilan.btmanager.PAIR"
         const val IGNORE = "com.ilan.btmanager.IGNORE"
+        const val MODE = "com.ilan.btmanager.MODE"
         const val EXTRA_ADDR = "addr"
     }
 
@@ -57,6 +60,7 @@ class ActionReceiver : BroadcastReceiver() {
                 else toast(ctx, "הצימוד לא התחיל, נסה מתוך האפליקציה")
             }
             IGNORE -> { Store.ignore(ctx, addr); cancel(ctx, addr.hashCode() + 7) }
+            MODE -> Modes.get(ctx, addr)?.let { ModeRunner.run(ctx, it, fromUi = false) }
         }
     }
 

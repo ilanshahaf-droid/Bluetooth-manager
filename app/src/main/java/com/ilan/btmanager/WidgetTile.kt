@@ -17,7 +17,7 @@ import android.widget.RemoteViews
 fun favourites(ctx: Context): List<BluetoothDevice> {
     val cfg = Store.all(ctx)
     return Bt.bonded(ctx).filter { cfg[it.address]?.favorite == true }
-        .sortedWith(compareBy({ cfg[it.address]?.priority ?: 3 }, { Bt.displayName(ctx, it) }))
+        .sortedWith(compareBy({ cfg[it.address]?.favOrder ?: 1000 }, { Bt.displayName(ctx, it) }))
 }
 
 class FavWidget : AppWidgetProvider() {
@@ -74,6 +74,17 @@ class FavWidget : AppWidgetProvider() {
                 v.setTextColor(NAMES[i], if (connected) 0xFFFFFFFF.toInt() else 0xFF1C2433.toInt())
                 v.setTextColor(STATES[i], if (connected) 0xDDFFFFFF.toInt() else 0xFF5B6576.toInt())
                 v.setOnClickPendingIntent(SLOTS[i], pi(ctx, ActionReceiver.TOGGLE, d.address, 100 + i))
+            }
+            // modes row (up to 3)
+            val modes = Modes.all(ctx).take(3)
+            val modeIds = intArrayOf(R.id.mode0, R.id.mode1, R.id.mode2)
+            v.setViewVisibility(R.id.modesRow, if (modes.isEmpty()) View.GONE else View.VISIBLE)
+            for (i in 0 until 3) {
+                val m = modes.getOrNull(i)
+                if (m == null) { v.setViewVisibility(modeIds[i], View.INVISIBLE); continue }
+                v.setViewVisibility(modeIds[i], View.VISIBLE)
+                v.setTextViewText(modeIds[i], m.emoji + " " + m.name)
+                v.setOnClickPendingIntent(modeIds[i], pi(ctx, ActionReceiver.MODE, m.id, 200 + i))
             }
             return v
         }

@@ -20,6 +20,7 @@ import android.os.Looper
 class WatchService : Service() {
     companion object {
         private const val NID = 1001
+        const val BATTERY_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
 
         fun startIfWanted(ctx: Context) {
             if (!Store.settings(ctx).keepService) return
@@ -45,7 +46,15 @@ class WatchService : Service() {
                         if (s.suggestNew) main.postDelayed({ scanForNew() }, 15000)
                     }
                 }
-                Intent.ACTION_USER_PRESENT -> if (s.autoOnUnlock) AutoConnect.run(c, throttleMs = 5 * 60_000, perDeviceCooldownMs = 30 * 60_000)
+                Intent.ACTION_USER_PRESENT -> {
+                    if (s.autoOnUnlock) AutoConnect.run(c, throttleMs = 5 * 60_000, perDeviceCooldownMs = 30 * 60_000)
+                    BatteryWatch.checkConnected(c)
+                }
+                BATTERY_CHANGED -> {
+                    val d = deviceExtra(i) ?: return
+                    BatteryWatch.onLevel(c, d.address, i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL", -1))
+                    Store.bump(); FavWidget.refresh(c)
+                }
                 BluetoothDevice.ACTION_FOUND -> if (scanning) onFound(c, i)
                 BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> scanning = false
             }
@@ -67,6 +76,7 @@ class WatchService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(BluetoothDevice.ACTION_FOUND)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+            addAction(BATTERY_CHANGED)
         }
         registerReceiver(receiver, f)
         Bt.initProxies(this)

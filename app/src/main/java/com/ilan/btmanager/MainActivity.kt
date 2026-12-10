@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
                 }
                 "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED" -> {
                     val d = deviceExtra(i) ?: return
-                    Bt.batteryLevels[d.address] = i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL", -1)
+                    BatteryWatch.onLevel(c, d.address, i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL", -1))
                     Store.bump()
                 }
                 else -> Store.bump()
@@ -113,7 +113,10 @@ class MainActivity : ComponentActivity() {
                     BackHandler(enabled = screen != "home") { screen = "home" }
                     when {
                         screen == "settings" -> SettingsScreen(this@MainActivity, onBack = { screen = "home" })
-                        screen.startsWith("edit:") -> EditScreen(this@MainActivity, screen.removePrefix("edit:"), onBack = { screen = "home" })
+                        screen.startsWith("edit:") -> EditScreen(this@MainActivity, screen.removePrefix("edit:"), onBack = { screen = "home" }, onOpen = { screen = it })
+                        screen.startsWith("mode:") -> ModeEditScreen(this@MainActivity, screen.removePrefix("mode:"), onBack = { screen = "home" })
+                        screen == "reorder" -> ReorderScreen(this@MainActivity, onBack = { screen = "home" })
+                        screen == "map" -> MapScreen(this@MainActivity, onBack = { screen = "home" })
                         else -> HomeScreen(this@MainActivity, onOpen = { screen = it })
                     }
                 }
