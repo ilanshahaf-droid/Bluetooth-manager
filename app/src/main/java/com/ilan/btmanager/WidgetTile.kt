@@ -8,6 +8,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.view.View
@@ -30,7 +33,7 @@ class FavWidget : AppWidgetProvider() {
             try {
                 val mgr = AppWidgetManager.getInstance(ctx)
                 val ids = mgr.getAppWidgetIds(ComponentName(ctx, FavWidget::class.java))
-                if (ids.isNotEmpty()) mgr.updateAppWidget(ids, build(ctx))
+                ids.forEach { id -> mgr.updateAppWidget(id, views(ctx, mgr.getAppWidgetOptions(id))) }
             } catch (_: Throwable) {}
         }
 
@@ -39,16 +42,38 @@ class FavWidget : AppWidgetProvider() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        private fun build(ctx: Context): RemoteViews {
-            val v = RemoteViews(ctx.packageName, R.layout.widget_fav)
+        /**
+         * Picks a layout by size: one row (e.g. 4x1) gets the compact strip, taller widgets get
+         * the full layout, and the modes row only when there is room for it.
+         * Android 12+ switches between them by itself as the widget is resized.
+         */
+        fun views(ctx: Context, opts: Bundle?): RemoteViews {
+            if (Build.VERSION.SDK_INT >= 31) {
+                return RemoteViews(mapOf(
+                    SizeF(100f, 40f) to build(ctx, compact = true, slots = 2, withModes = false),
+                    SizeF(180f, 40f) to build(ctx, compact = true, slots = 3, withModes = false),
+                    SizeF(240f, 40f) to build(ctx, compact = true, slots = 4, withModes = false),
+                    SizeF(100f, 95f) to build(ctx, compact = false, slots = 2, withModes = false),
+                    SizeF(180f, 95f) to build(ctx, compact = false, slots = 4, withModes = false),
+                    SizeF(180f, 150f) to build(ctx, compact = false, slots = 4, withModes = true),
+                ))
+            }
+            val w = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 250
+            val h = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 110
+            val slots = when { w < 180 -> 2; w < 240 -> 3; else -> 4 }
+            return build(ctx, compact = h in 1 until 95, slots = slots, withModes = h >= 150 || h == 0)
+        }
+
+        private fun build(ctx: Context, compact: Boolean, slots: Int, withModes: Boolean): RemoteViews {
+            val v = RemoteViews(ctx.packageName, if (compact) R.layout.widget_compact else R.layout.widget_fav)
             val on = Bt.isOn(ctx)
             if (on) Bt.initProxies(ctx)
             v.setInt(R.id.power, "setBackgroundResource", if (on) R.drawable.btn_round else R.drawable.btn_round_off)
             v.setOnClickPendingIntent(R.id.power, pi(ctx, ActionReceiver.POWER, "", 50))
             v.setOnClickPendingIntent(R.id.openApp, Notif.openAppPi(ctx))
-            v.setOnClickPendingIntent(R.id.title, Notif.openAppPi(ctx))
+            if (!compact) v.setOnClickPendingIntent(R.id.title, Notif.openAppPi(ctx))
 
-            val favs = favourites(ctx).take(4)
+            val favs = favourites(ctx).take(slots)
             for (i in 0 until 4) {
                 val d = favs.getOrNull(i)
                 if (d == null) {
@@ -76,8 +101,9 @@ class FavWidget : AppWidgetProvider() {
                 v.setTextColor(STATES[i], if (connected) 0xDDFFFFFF.toInt() else 0xFF5B6576.toInt())
                 v.setOnClickPendingIntent(SLOTS[i], pi(ctx, ActionReceiver.TOGGLE, d.address, 100 + i))
             }
+            if (compact) return v
             // modes row (up to 3)
-            val modes = if (Store.settings(ctx).showModes) Modes.all(ctx).take(3) else emptyList()
+            val modes = if (withModes && Store.settings(ctx).showModes) Modes.all(ctx).take(3) else emptyList()
             val modeIds = intArrayOf(R.id.mode0, R.id.mode1, R.id.mode2)
             v.setViewVisibility(R.id.modesRow, if (modes.isEmpty()) View.GONE else View.VISIBLE)
             for (i in 0 until 3) {
@@ -92,7 +118,11 @@ class FavWidget : AppWidgetProvider() {
     }
 
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        mgr.updateAppWidget(ids, build(ctx))
+        ids.forEach { id -> mgr.updateAppWidget(id, views(ctx, mgr.getAppWidgetOptions(id))) }
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, newOptions: Bundle) {
+        mgr.updateAppWidget(id, views(ctx, newOptions))
     }
 }
 
